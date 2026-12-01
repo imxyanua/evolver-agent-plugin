@@ -1,0 +1,49 @@
+name: Exact recall snapshot on Windows
+
+on:
+  push:
+    branches:
+      - ci/recall-windows-20261201
+
+permissions:
+  contents: read
+
+jobs:
+  windows-native:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run the 16 Windows native cases
+        shell: pwsh
+        run: |
+          $bundle = Join-Path $env:GITHUB_WORKSPACE 'ci-fixture'
+          $archive = Join-Path $bundle 'plugin-windows-candidate-source.tar.gz'
+          $expected = '5cbd125efb296f9fc9447903e1ee4f7d83cdf0ea9006240d2318b4152d544180'
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Archive does not match the Linux-tested candidate.'
+          }
+          $runner = Join-Path $bundle 'run-windows-cases.ps1'
+          $run = Join-Path $env:RUNNER_TEMP 'recall-native'
+          & $runner -RunDirectory $run
+      - name: Record exact result
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Output "Workflow commit $env:GITHUB_SHA"
+          Write-Output "Runner image $env:ImageOS $env:ImageVersion"
+          $run = Join-Path $env:RUNNER_TEMP 'recall-native'
+          $result = Join-Path $run 'windows-native-result.json'
+          if (Test-Path -LiteralPath $result) {
+            Get-Content -LiteralPath $result
+          } else {
+            Write-Output 'Windows result receipt unavailable. Inspect the preceding step.'
+          }
