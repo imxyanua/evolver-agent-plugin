@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 
-import { absent, unanswered, unknown } from './cli.mjs';
+import { missingCommandOrHome, unanswered, unknown } from './cli.mjs';
 
 const INITIALIZE = 1;
 const LIST_HOOKS = 2;
@@ -30,7 +30,7 @@ export function listCodexHooks({ env, timeoutMs }) {
       resolve(answer);
     };
     const send = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
-    child.on('error', (error) => settle(error.code === 'ENOENT' ? absent : unknown(error.message)));
+    child.on('error', (error) => settle(error.code === 'ENOENT' ? missingCommandOrHome(home) : unknown(error.message)));
     child.on('exit', () => settle(unknown('codex stopped before it listed its hooks.')));
     child.stdin.on('error', () => {});
     createInterface({ input: child.stdout }).on('line', (line) => {
